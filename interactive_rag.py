@@ -11,7 +11,7 @@ you invent: library timings, exam fees, hostel rules, etc.)
 """
 
 def ask(question: str) -> str:
-    prompt = f"""Answer the question using ONLY the context below.
+    prompt = f"""Answer the question using  the context below.
 If the answer is not in the context, say "I don't know based on the provided documents."
 
 Context:
