@@ -1,0 +1,32 @@
+{
+  "pm_fasal_bhima_yojana_revised.pdf": {
+    "scheme_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY)",
+    "doc_type": "amendment",
+    "issue_date": "2020-08-17",
+    "source_url": "https://pmfby.gov.in/pdf/Revamped%20Operational%20Guidelines_17th%20August%202020.pdf"
+  },
+  "pm_kisan_maan_dhan_yojana.pdf": {
+    "scheme_name": "PM Kisan Maan Dhan Yojana (PM-KMY)",
+    "doc_type": "original",
+    "issue_date": "2019-08-09",
+    "source_url": "https://pmkisan.gov.in/Documents/PMKMYOperationalGuidelines.pdf"
+  },
+  "pm_kisan_samman_nidhi.pdf": {
+    "scheme_name": "PM-KISAN (Samman Nidhi)",
+    "doc_type": "original",
+    "issue_date": "2020-03-29",
+    "source_url": "https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines(English).pdf"
+  },
+  "rbi_kisan_credit_card.pdf": {
+    "scheme_name": "Kisan Credit Card (KCC)",
+    "doc_type": "original",
+    "issue_date": "2026-06-19",
+    "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/402MD09973277BFE449CC8E21A0C9634191F2.PDF"
+  },
+  "pm_fasal_bhima_yojana.pdf": {
+  "scheme_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY)",
+  "doc_type": "original",
+  "issue_date": "2016-01-18",
+  "source_url": "https://pmfby.gov.in/pdf/New%20Schemes-english_.pdf"
+}
+}

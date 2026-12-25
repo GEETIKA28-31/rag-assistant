@@ -123,3 +123,60 @@ question -> embedding model -> query vector
 - What is a vector database and when do I need one?
 - How do I measure whether my RAG system is actually good?
 - What are hybrid search and reranking?
+
+
+Day 5: Real documents, cleaning and chunking
+
+What I did: loaded 5 Indian government scheme PDFs (263 pages): PMFBY (original 2016 plus the revised 2020 operational guidelines), PM-KISAN, PM Kisan Maan Dhan Yojana, and the RBI Kisan Credit Card directions. I attached metadata to every page, cleaned the text, split it into 1030 chunks (average length about 650 characters), and saved them to data/chunks.json.
+
+Key concepts
+
+Chunking: splitting long documents into small pieces so each embedding represents one focused idea, and retrieval returns the relevant paragraph instead of a whole PDF. A 140-page document embedded as one vector would just be a blurry average.
+Chunk size trade-off: small chunks are precise but lose context (a chunk saying "it" or "this scheme" with no clue what it refers to). Large chunks keep context but mix several topics, which dilutes the embedding and sends more noise to the LLM.
+Overlap: consecutive chunks share some text, so a sentence near a boundary still appears whole in at least one chunk.
+Fixed-size vs paragraph chunking: fixed-size is simple but cuts blindly. Paragraph-aware follows natural boundaries but depends on how the PDF's text is structured. My PDFs put a line break after almost every line, so paragraph structure was weak. I ended up with a fixed-size chunker that ends each chunk at the best natural boundary (paragraph break, sentence end, line break, then space).
+Metadata: every chunk carries scheme name, document type (original or amendment), issue date, source file, and page. This allows citations ("PMFBY, page 12") and is what makes "newer amendments override older rules" possible later.
+Metadata header: a short header (scheme, type, date, page) added to the text that gets embedded, so a chunk makes sense on its own and a question mentioning the scheme name matches the right chunks.
+
+Experiment results
+**Experiment results** (overlap = chunk size / 8)
+
+| method | chunk_size | total chunks | avg length | max length | % ending mid-sentence |
+|---|---|---|---|---|---|
+| fixed | 300 | 2676 | 251 | 299 | 48% |
+| fixed | 800 | 1030 | 652 | 799 | 33% |
+| fixed | 1500 | 589 | 1122 | 1500 | 31% |
+| paragraph | 300 | 3510 | 248 | 300 | 45% |
+| paragraph | 800 | 1061 | 621 | 799 | 33% |
+| paragraph | 1500 | 595 | 1049 | 1500 | 31% |
+
+What I noticed:
+- Smaller chunk sizes produced many more chunks: size 300 gave 2676 chunks and size 1500 gave 589. More chunks also means more embedding calls and more storage, which matters under API rate limits.
+- Larger chunks ended mid-sentence less often (48% at 300, 33% at 800, 31% at 1500), but the gain from 800 to 1500 was small while chunks became almost twice as long, so they are more likely to mix unrelated clauses.
+- Paragraph chunking gave no real benefit on these PDFs. At size 800 both methods ended mid-sentence 33% of the time, and paragraph produced slightly more, shorter chunks (1061 vs 1030). The PDFs break the line after nearly every line, so there is little real paragraph structure to follow.
+- Part of the mid-sentence rate comes from page boundaries: chunks never span pages, so the last chunk of each of the 263 pages often ends where the page ends. Merging pages before chunking is a possible improvement.
+- My choice for now: fixed method, chunk size 800, overlap 100, because it balances precision and context, produces a manageable number of chunks (1030), and was as good as paragraph chunking. I'll tune this properly using evaluation scores in Week 6.
+
+Real-world PDF problems I hit and how I fixed them
+
+Blank-line junk: the extracted text had a space between every pair of newlines, so my "collapse blank lines" rule never matched. Fixed by removing spaces around line breaks first.
+Ligatures: "Effective" came out with a ﬀ character. Fixed with Unicode NFKC normalization.
+Table of contents: dotted lines (.........  2) created noisy chunks. Removed the dots and filtered chunks that are mostly non-letters.
+Garbled Hindi header in the RBI document. Left alone, since the English text is correct. Hindi/Telugu support is a later extra.
+Missing letters (Effecve) on one cover page: I compared a second extractor (PyMuPDF) using a count of the letter pair "tion" (2511 vs 2512), saw no real difference, and kept pypdf. The problem is in the PDF itself.
+Mid-word cuts: my first chunker split text at an exact character count, even inside words. Fixed by cutting at paragraph, sentence, line, or space boundaries, with overlap that starts at a word.
+Repeated headers and footers: the revised PMFBY repeated its website and title on every page (570 lines removed). Fixed by deleting lines that repeat on at least 30% of a file's pages, ignoring digits so page numbers count as repeats.
+
+Known weakness: tables. PDF text extraction destroys table layout, so some tables in the revised PMFBY (cut-off dates, penalty points) became one cell per line and are hard to retrieve correctly. I'm not fixing this yet. I'll find out whether it matters by checking whether my test questions fall on those tables. Options if so: a layout-aware parser, converting tables to markdown, or typing the key table into a text file by hand.
+
+Other limitations: chunks never span pages, so a rule that continues onto the next page is split in two. The revised PMFBY is about 140 pages, so it will dominate retrieval for general crop insurance questions.
+
+Interview questions
+
+How did you chunk your documents and why? Fixed-size chunks of about 800 characters with overlap, ending at natural boundaries, chosen after comparing sizes and methods on my own documents. I'll refine the size using evaluation scores.
+What happens if chunks are too small or too large? Too small loses context and can't answer on its own. Too large mixes topics, dilutes the embedding, and adds noise and cost.
+What is chunk overlap for? So information near a boundary isn't lost or cut out of context.
+Why store metadata with each chunk? For citations (scheme and page), for filtering, and for recency rules so amendments can take priority over older documents.
+What problems did you hit with PDF extraction? Blank-line junk, ligatures, table-of-contents noise, garbled non-English text, repeated headers and footers, mid-word cuts, and tables losing their layout.
+How would you handle tables, scanned PDFs, or other languages? Tables: layout-aware parser or converting to markdown. Scanned PDFs: OCR. Other languages: check extraction quality and use a multilingual embedding model.
+How will you make sure newer amendments override older rules? Each chunk has doc_type and issue_date. I'll show dates in the context, tell the LLM to prefer the most recent source and mention the change, and later add recency-aware ranking. I'll test it with questions where the original and the amendment disagree.
